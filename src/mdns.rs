@@ -2,24 +2,27 @@ use crate::{Error, Response};
 
 use std::{io, net::Ipv4Addr};
 
+use async_std::net::UdpSocket;
 use async_stream::try_stream;
 use futures_core::Stream;
 use std::sync::Arc;
-use async_std::net::UdpSocket;
 
 #[cfg(not(target_os = "windows"))]
 use net2::unix::UnixUdpBuilderExt;
 use std::net::SocketAddr;
 
 /// The IP address for the mDNS multicast socket.
-const MULTICAST_ADDR: Ipv4Addr = Ipv4Addr::new(224, 0, 0, 251);
-const MULTICAST_PORT: u16 = 5353;
+#[doc(hidden)]
+pub const MULTICAST_ADDR: Ipv4Addr = Ipv4Addr::new(224, 0, 0, 251);
+#[doc(hidden)]
+pub const MULTICAST_PORT: u16 = 5353;
 
+#[doc(hidden)]
 pub fn mdns_interface(
     service_name: String,
     interface_addr: Ipv4Addr,
 ) -> Result<(mDNSListener, mDNSSender), Error> {
-    let socket = create_socket()?;
+    let socket = create_mdns_socket()?;
 
     socket.set_multicast_loop_v4(false)?;
     socket.join_multicast_v4(&MULTICAST_ADDR, &interface_addr)?;
@@ -29,15 +32,23 @@ pub fn mdns_interface(
     let recv_buffer = vec![0; 4096];
 
     Ok((
-        mDNSListener { recv: socket.clone(), recv_buffer },
-        mDNSSender { service_name, send: socket },
+        mDNSListener {
+            recv: socket.clone(),
+            recv_buffer,
+        },
+        mDNSSender {
+            service_name,
+            send: socket,
+        },
     ))
 }
 
-const ADDR_ANY: Ipv4Addr = Ipv4Addr::new(0, 0, 0, 0);
+#[doc(hidden)]
+pub const ADDR_ANY: Ipv4Addr = Ipv4Addr::new(0, 0, 0, 0);
 
 #[cfg(not(target_os = "windows"))]
-fn create_socket() -> io::Result<std::net::UdpSocket> {
+#[doc(hidden)]
+pub fn create_mdns_socket() -> io::Result<std::net::UdpSocket> {
     net2::UdpBuilder::new_v4()?
         .reuse_address(true)?
         .reuse_port(true)?
@@ -45,7 +56,8 @@ fn create_socket() -> io::Result<std::net::UdpSocket> {
 }
 
 #[cfg(target_os = "windows")]
-fn create_socket() -> io::Result<std::net::UdpSocket> {
+#[doc(hidden)]
+pub fn create_mdns_socket() -> io::Result<std::net::UdpSocket> {
     net2::UdpBuilder::new_v4()?
         .reuse_address(true)?
         .bind((ADDR_ANY, MULTICAST_PORT))
@@ -54,7 +66,7 @@ fn create_socket() -> io::Result<std::net::UdpSocket> {
 /// An mDNS sender on a specific interface.
 #[derive(Debug, Clone)]
 #[allow(non_camel_case_types)]
-pub struct mDNSSender<> {
+pub struct mDNSSender {
     service_name: String,
     send: Arc<UdpSocket>,
 }

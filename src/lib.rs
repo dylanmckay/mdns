@@ -63,8 +63,11 @@ pub use self::response::{Record, RecordKind, Response};
 pub mod discover;
 pub mod resolve;
 
-mod errors;
-mod mdns;
-mod response;
+#[doc(hidden)]
+pub mod errors;
+#[doc(hidden)]
+pub mod mdns;
+#[doc(hidden)]
+pub mod response;
 
 pub use self::mdns::mDNSListener;
